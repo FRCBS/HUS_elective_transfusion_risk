@@ -3,6 +3,9 @@
 # Produces the discrimination and calibration tables, PR curves,
 # SHAP values, permutation importance and
 # the surgeon-level figures.
+#
+# Edited in Review Round 1: the SHAP surgeon effects (Figure 4, seniority and volume) are commented out;
+# they are replaced by ce_06 and ce_07.
 
 library(data.table)
 library(ggplot2)
@@ -357,20 +360,21 @@ ggplot(pr_curve_data, aes(x = recall, y = precision, color = model)) +
 
 save_pub_figure("auprc", width = 3500, height = 2000)
 
-# ---------------------------------------------------------------------------
-# SHAP values of the full model
-# ---------------------------------------------------------------------------
-# SHAP splits each prediction into additive per-feature contributions on the log-odds scale
-# Rows are test procedures, columns features
-shap_mat <- catboost.get_feature_importance(
-    cb_both_bundle$model,
-    test_pool_both,
-    type = "ShapValues"
-)
+# Commented out in Review Round 1: SHAP surgeon effects are not used in the published results; surgeon effects come from the hierarchical model (ce_06), seniority and volume from ce_07.
+# # ---------------------------------------------------------------------------
+# # SHAP values of the full model
+# # ---------------------------------------------------------------------------
+# # SHAP splits each prediction into additive per-feature contributions on the log-odds scale
+# # Rows are test procedures, columns features
+# shap_mat <- catboost.get_feature_importance(
+#     cb_both_bundle$model,
+#     test_pool_both,
+#     type = "ShapValues"
+# )
 
-# The last column is the bias term (the average prediction), not a feature
-shap_mat <- shap_mat[, -ncol(shap_mat)]
-colnames(shap_mat) <- cb_both_bundle$feature_names
+# # The last column is the bias term (the average prediction), not a feature
+# shap_mat <- shap_mat[, -ncol(shap_mat)]
+# colnames(shap_mat) <- cb_both_bundle$feature_names
 
 # ---------------------------------------------------------------------------
 # Permutation AUPRC importance
@@ -582,124 +586,125 @@ ggplot(top20_perm, aes(x = auprc_drop, y = feature_label)) +
 
 save_pub_figure("perm_auprc", width = 2200, height = 2000)
 
-# ---------------------------------------------------------------------------
-# Surgeon effects from SHAP
-# Also read by ce_04 and ce_05b
-# ---------------------------------------------------------------------------
-# A surgeon's effect is the mean SHAP contribution of surgeon identity over their test procedures
-# Positive means the model raised predicted risk for that surgeon's cases
-surgeon_shap <- (
-    data.table(
-        surgeon_id   = as.character(test_dt$toimenpide_tekija_id),
-        shap_surgeon = shap_mat[, "toimenpide_tekija_id"]
-    )
-    [, .(
-        mean_shap = mean(shap_surgeon),
-        sd_shap   = sd(shap_surgeon),
-        n         = .N
-    ), by = surgeon_id]
-    # Too few test procedures give an unstable mean
-    [n >= MIN_TEST_N_SURGEON]
-)
+# Commented out in Review Round 1: SHAP surgeon effects are not used in the published results; surgeon effects come from the hierarchical model (ce_06), seniority and volume from ce_07.
+# # ---------------------------------------------------------------------------
+# # Surgeon effects from SHAP
+# # Also read by ce_04 and ce_05b
+# # ---------------------------------------------------------------------------
+# # A surgeon's effect is the mean SHAP contribution of surgeon identity over their test procedures
+# # Positive means the model raised predicted risk for that surgeon's cases
+# surgeon_shap <- (
+#     data.table(
+#         surgeon_id   = as.character(test_dt$toimenpide_tekija_id),
+#         shap_surgeon = shap_mat[, "toimenpide_tekija_id"]
+#     )
+#     [, .(
+#         mean_shap = mean(shap_surgeon),
+#         sd_shap   = sd(shap_surgeon),
+#         n         = .N
+#     ), by = surgeon_id]
+#     # Too few test procedures give an unstable mean
+#     [n >= MIN_TEST_N_SURGEON]
+# )
 
-# ±1.96 SE across the surgeon's procedures
-# Shows how consistently the model attributes risk 
-# (not uncertainty in the effect itself!!)
-surgeon_shap[, `:=`(
-    ci_lo = mean_shap - 1.96 * sd_shap / sqrt(n),
-    ci_hi = mean_shap + 1.96 * sd_shap / sqrt(n)
-)]
+# # ±1.96 SE across the surgeon's procedures
+# # Shows how consistently the model attributes risk 
+# # (not uncertainty in the effect itself!!)
+# surgeon_shap[, `:=`(
+#     ci_lo = mean_shap - 1.96 * sd_shap / sqrt(n),
+#     ci_hi = mean_shap + 1.96 * sd_shap / sqrt(n)
+# )]
 
-# Above or below average means more than 1 SD of the surgeon effects from zero
-# Not a statistical outlier test
-shap_sd <- sd(surgeon_shap$mean_shap)
-surgeon_shap[, status := fcase(
-    mean_shap >  shap_sd, "Above average",
-    mean_shap < -shap_sd, "Below average",
-    default = "Within ±1 SD"
-)]
+# # Above or below average means more than 1 SD of the surgeon effects from zero
+# # Not a statistical outlier test
+# shap_sd <- sd(surgeon_shap$mean_shap)
+# surgeon_shap[, status := fcase(
+#     mean_shap >  shap_sd, "Above average",
+#     mean_shap < -shap_sd, "Below average",
+#     default = "Within ±1 SD"
+# )]
 
-# Surgeon title record likely includes just the newest (guess by data lake personnel)
-# e.g. resident to specialist transition -> specialist across all procedures
-# But just in case, each surgeon gets their most frequent title, ties broken alphabetically
-surgeon_titles <- (
-    dtbin
-    [, .N, by = .(surgeon_id = as.character(toimenpide_tekija_id), toimenpide_tekija_ammatti_selite)]
-    [order(surgeon_id, -N, toimenpide_tekija_ammatti_selite)]
-    [, .SD[1L], by = surgeon_id]
-    [, N := NULL]
-)
-surgeon_shap <- merge(surgeon_shap, surgeon_titles, by = "surgeon_id", all.x = TRUE)
+# # Surgeon title record likely includes just the newest (guess by data lake personnel)
+# # e.g. resident to specialist transition -> specialist across all procedures
+# # But just in case, each surgeon gets their most frequent title, ties broken alphabetically
+# surgeon_titles <- (
+#     dtbin
+#     [, .N, by = .(surgeon_id = as.character(toimenpide_tekija_id), toimenpide_tekija_ammatti_selite)]
+#     [order(surgeon_id, -N, toimenpide_tekija_ammatti_selite)]
+#     [, .SD[1L], by = surgeon_id]
+#     [, N := NULL]
+# )
+# surgeon_shap <- merge(surgeon_shap, surgeon_titles, by = "surgeon_id", all.x = TRUE)
 
-# Figure 4 main panel shows only the above- and below-average surgeons
-# Ranked by effect, so rank 1 is the most negative
-outliers <- surgeon_shap[status != "Within ±1 SD"]
-setorder(outliers, mean_shap)
-outliers[, surgeon_rank := .I]
+# # Figure 4 main panel shows only the above- and below-average surgeons
+# # Ranked by effect, so rank 1 is the most negative
+# outliers <- surgeon_shap[status != "Within ±1 SD"]
+# setorder(outliers, mean_shap)
+# outliers[, surgeon_rank := .I]
 
-# All eligible surgeons, ranked the same way, for the Figure 4 inset
-all_surgeons <- copy(surgeon_shap)
-setorder(all_surgeons, mean_shap)
-all_surgeons[, surgeon_rank := .I]
+# # All eligible surgeons, ranked the same way, for the Figure 4 inset
+# all_surgeons <- copy(surgeon_shap)
+# setorder(all_surgeons, mean_shap)
+# all_surgeons[, surgeon_rank := .I]
 
-# ---------------------------------------------------------------------------
-# Surgeon effects figure (Figure 4)
-# ---------------------------------------------------------------------------
-# coord_flip puts surgeons on the vertical axis, so x and y are swapped on screen
-p_surgeon_effects <- ggplot(outliers, aes(x = surgeon_rank, y = mean_shap, color = status)) +
-    geom_hline(yintercept = 0, linetype = "dashed", color = "black") +
-    geom_errorbar(aes(ymin = ci_lo, ymax = ci_hi), width = 0, color = "black", linewidth = 0.3) +
-    geom_point(size = 2) +
-    coord_flip() +
-    scale_color_manual(
-        values = c(
-            "Above average" = "#e34948",
-            "Below average" = "#2a78d6"
-        )
-    ) +
-    labs(
-        y     = "Mean SHAP (log-odds)",
-        x     = "Surgeon rank (by mean SHAP)",
-        color = "Direction"
-    ) +
-    theme_classic()
+# # ---------------------------------------------------------------------------
+# # Surgeon effects figure (Figure 4)
+# # ---------------------------------------------------------------------------
+# # coord_flip puts surgeons on the vertical axis, so x and y are swapped on screen
+# p_surgeon_effects <- ggplot(outliers, aes(x = surgeon_rank, y = mean_shap, color = status)) +
+#     geom_hline(yintercept = 0, linetype = "dashed", color = "black") +
+#     geom_errorbar(aes(ymin = ci_lo, ymax = ci_hi), width = 0, color = "black", linewidth = 0.3) +
+#     geom_point(size = 2) +
+#     coord_flip() +
+#     scale_color_manual(
+#         values = c(
+#             "Above average" = "#e34948",
+#             "Below average" = "#2a78d6"
+#         )
+#     ) +
+#     labs(
+#         y     = "Mean SHAP (log-odds)",
+#         x     = "Surgeon rank (by mean SHAP)",
+#         color = "Direction"
+#     ) +
+#     theme_classic()
 
-# Inset: all eligible surgeons in miniature, those within 1 SD in grey
-p_inset <- ggplot(all_surgeons, aes(x = surgeon_rank, y = mean_shap, color = status)) +
-    geom_hline(yintercept = 0, linetype = "dashed", color = "black", linewidth = 0.2) +
-    geom_errorbar(aes(ymin = ci_lo, ymax = ci_hi), width = 0, color = "black", linewidth = 0.15, alpha = 0.5) +
-    geom_point(size = 0.4) +
-    coord_flip() +
-    scale_color_manual(
-        values = c(
-            "Above average" = "#e34948",
-            "Below average" = "#2a78d6",
-            "Within ±1 SD"  = "gray70"
-        )
-    ) +
-    theme_void() +
-    theme(
-        legend.position  = "none",
-        panel.background = element_rect(fill = "white", color = "gray50", linewidth = 0.3)
-    )
+# # Inset: all eligible surgeons in miniature, those within 1 SD in grey
+# p_inset <- ggplot(all_surgeons, aes(x = surgeon_rank, y = mean_shap, color = status)) +
+#     geom_hline(yintercept = 0, linetype = "dashed", color = "black", linewidth = 0.2) +
+#     geom_errorbar(aes(ymin = ci_lo, ymax = ci_hi), width = 0, color = "black", linewidth = 0.15, alpha = 0.5) +
+#     geom_point(size = 0.4) +
+#     coord_flip() +
+#     scale_color_manual(
+#         values = c(
+#             "Above average" = "#e34948",
+#             "Below average" = "#2a78d6",
+#             "Within ±1 SD"  = "gray70"
+#         )
+#     ) +
+#     theme_void() +
+#     theme(
+#         legend.position  = "none",
+#         panel.background = element_rect(fill = "white", color = "gray50", linewidth = 0.3)
+#     )
 
-# The low-rank, high-SHAP corner is empty
-# The inset goes there, sized as a share of each axis range
-inset_frac <- 0.32
-rank_range <- range(outliers$surgeon_rank)
-shap_range <- range(c(outliers$ci_lo, outliers$ci_hi))
+# # The low-rank, high-SHAP corner is empty
+# # The inset goes there, sized as a share of each axis range
+# inset_frac <- 0.32
+# rank_range <- range(outliers$surgeon_rank)
+# shap_range <- range(c(outliers$ci_lo, outliers$ci_hi))
 
-# annotation_custom uses the axes before coord_flip: x is rank, y is SHAP
-p_surgeon_effects <- p_surgeon_effects +
-    annotation_custom(
-        grob = ggplotGrob(p_inset),
-        xmin = rank_range[1],
-        xmax = rank_range[1] + inset_frac * diff(rank_range),
-        ymin = shap_range[2] - inset_frac * diff(shap_range),
-        ymax = shap_range[2]
-    )
+# # annotation_custom uses the axes before coord_flip: x is rank, y is SHAP
+# p_surgeon_effects <- p_surgeon_effects +
+#     annotation_custom(
+#         grob = ggplotGrob(p_inset),
+#         xmin = rank_range[1],
+#         xmax = rank_range[1] + inset_frac * diff(rank_range),
+#         ymin = shap_range[2] - inset_frac * diff(shap_range),
+#         ymax = shap_range[2]
+#     )
 
-save_pub_figure("surgeon_effects", width = 2000, height = 3000, plot = p_surgeon_effects)
+# save_pub_figure("surgeon_effects", width = 2000, height = 3000, plot = p_surgeon_effects)
 
 # ---------------------------------------------------------------------------
 # Surgeon transfusion rates within procedure groups (Figure 3)
@@ -759,98 +764,99 @@ ggplot(plot_dt, aes(x = procedure_group, y = rate)) +
 
 save_pub_figure("surgeon_procedure_transfusion_rates", width = 3500, height = 2000)
 
-# ---------------------------------------------------------------------------
-# Surgeon seniority (Supplementary Methods 10)
-# ---------------------------------------------------------------------------
-# Finnish professional titles grouped as specialist or consultant (senior) versus not
-# Confounded with case allocation, since ce_01 picks the primary surgeon by seniority
-title_map <- c(
-    "ylilääkäri"                = "Senior",
-    "osastonylilääkäri"         = "Senior",
-    "apulaisylilääkäri"         = "Senior",
-    "apulaisylihammaslääkäri"   = "Senior",
-    "erikoislääkäri"            = "Senior",
-    "erikoishammaslääkäri"      = "Senior",
-    "osastonlääkäri"            = "Not Senior",
-    "osastonhammaslääkäri"      = "Not Senior",
-    "erikoistuva lääkäri"       = "Not Senior",
-    "erikoistuva hammaslääkäri" = "Not Senior",
-    "lääkäri"                   = "Not Senior",
-    "päivystävä lääkäri"        = "Not Senior",
-    "amanuenssi"                = "Not Senior",
-    "lääketieteen kandidaatti"  = "Not Senior",
-    "lääketieteen opiskelija"   = "Not Senior",
-    "kätilö"                    = "Not Senior",
-    "tutkija"                   = "Not Senior",
-    "tutkimusassistentti"       = "Not Senior"
-)
+# Commented out in Review Round 1: SHAP surgeon effects are not used in the published results; surgeon effects come from the hierarchical model (ce_06), seniority and volume from ce_07.
+# # ---------------------------------------------------------------------------
+# # Surgeon seniority (Supplementary Methods 10)
+# # ---------------------------------------------------------------------------
+# # Finnish professional titles grouped as specialist or consultant (senior) versus not
+# # Confounded with case allocation, since ce_01 picks the primary surgeon by seniority
+# title_map <- c(
+#     "ylilääkäri"                = "Senior",
+#     "osastonylilääkäri"         = "Senior",
+#     "apulaisylilääkäri"         = "Senior",
+#     "apulaisylihammaslääkäri"   = "Senior",
+#     "erikoislääkäri"            = "Senior",
+#     "erikoishammaslääkäri"      = "Senior",
+#     "osastonlääkäri"            = "Not Senior",
+#     "osastonhammaslääkäri"      = "Not Senior",
+#     "erikoistuva lääkäri"       = "Not Senior",
+#     "erikoistuva hammaslääkäri" = "Not Senior",
+#     "lääkäri"                   = "Not Senior",
+#     "päivystävä lääkäri"        = "Not Senior",
+#     "amanuenssi"                = "Not Senior",
+#     "lääketieteen kandidaatti"  = "Not Senior",
+#     "lääketieteen opiskelija"   = "Not Senior",
+#     "kätilö"                    = "Not Senior",
+#     "tutkija"                   = "Not Senior",
+#     "tutkimusassistentti"       = "Not Senior"
+# )
 
-# Missing or unlisted titles become "Unknown"
-surgeon_shap[, experience := title_map[toimenpide_tekija_ammatti_selite]]
-surgeon_shap[is.na(experience), experience := "Unknown"]
+# # Missing or unlisted titles become "Unknown"
+# surgeon_shap[, experience := title_map[toimenpide_tekija_ammatti_selite]]
+# surgeon_shap[is.na(experience), experience := "Unknown"]
 
-# Median (IQR) surgeon effect per seniority group
-seniority_summary <- (
-    surgeon_shap
-    [, .(
-        n_surgeons  = .N,
-        median_shap = median(mean_shap),
-        q25_shap    = quantile(mean_shap, 0.25),
-        q75_shap    = quantile(mean_shap, 0.75)
-    ), by = experience]
-    [order(experience)]
-)
-print(seniority_summary)
-save_table(seniority_summary, "surgeon_seniority_shap")
+# # Median (IQR) surgeon effect per seniority group
+# seniority_summary <- (
+#     surgeon_shap
+#     [, .(
+#         n_surgeons  = .N,
+#         median_shap = median(mean_shap),
+#         q25_shap    = quantile(mean_shap, 0.25),
+#         q75_shap    = quantile(mean_shap, 0.75)
+#     ), by = experience]
+#     [order(experience)]
+# )
+# print(seniority_summary)
+# save_table(seniority_summary, "surgeon_seniority_shap")
 
-# ---------------------------------------------------------------------------
-# Surgeon volume (Figure S4)
-# ---------------------------------------------------------------------------
-# Volume counts all of a surgeon's cohort procedures, train and test
-# It measures activity in the study period, not career experience
-surgeon_volume <- dtbin[, .(volume = .N), by = .(surgeon_id = as.character(toimenpide_tekija_id))]
-surgeon_shap   <- merge(surgeon_shap, surgeon_volume, by = "surgeon_id", all.x = TRUE)
+# # ---------------------------------------------------------------------------
+# # Surgeon volume (Figure S4)
+# # ---------------------------------------------------------------------------
+# # Volume counts all of a surgeon's cohort procedures, train and test
+# # It measures activity in the study period, not career experience
+# surgeon_volume <- dtbin[, .(volume = .N), by = .(surgeon_id = as.character(toimenpide_tekija_id))]
+# surgeon_shap   <- merge(surgeon_shap, surgeon_volume, by = "surgeon_id", all.x = TRUE)
 
-# Rank correlation, since volume is heavily skewed
-spearman_rho <- function(d) {
-    cor(d$volume, d$mean_shap, method = "spearman")
-}
+# # Rank correlation, since volume is heavily skewed
+# spearman_rho <- function(d) {
+#     cor(d$volume, d$mean_shap, method = "spearman")
+# }
 
-rho_est <- spearman_rho(surgeon_shap)
+# rho_est <- spearman_rho(surgeon_shap)
 
-# 95% CI by resampling surgeons with replacement
-set.seed(2027)
-rho_boot <- vapply(
-    seq_len(N_BOOT),
-    function(b) spearman_rho(surgeon_shap[sample.int(.N, replace = TRUE)]),
-    numeric(1)
-)
+# # 95% CI by resampling surgeons with replacement
+# set.seed(2027)
+# rho_boot <- vapply(
+#     seq_len(N_BOOT),
+#     function(b) spearman_rho(surgeon_shap[sample.int(.N, replace = TRUE)]),
+#     numeric(1)
+# )
 
-volume_summary <- data.table(
-    n_surgeons = nrow(surgeon_shap),
-    rho        = rho_est,
-    rho_ci_lo  = quantile(rho_boot, 0.025),
-    rho_ci_hi  = quantile(rho_boot, 0.975)
-)
-print(volume_summary)
-save_table(volume_summary, "surgeon_volume_shap")
+# volume_summary <- data.table(
+#     n_surgeons = nrow(surgeon_shap),
+#     rho        = rho_est,
+#     rho_ci_lo  = quantile(rho_boot, 0.025),
+#     rho_ci_hi  = quantile(rho_boot, 0.975)
+# )
+# print(volume_summary)
+# save_table(volume_summary, "surgeon_volume_shap")
 
-# The steps in the smoother come from CatBoost binning surgeon frequency into at most 15 levels
-ggplot(surgeon_shap, aes(x = volume, y = mean_shap)) +
-    geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
-    geom_point(alpha = 0.4, size = 1.2, color = "#2a78d6") +
-    geom_smooth(method = "loess", formula = y ~ x, se = TRUE, color = "#e34948") +
-    scale_x_log10(labels = comma) +
-    labs(
-        x = "Surgeon case volume in study period (log scale)",
-        y = "Mean surgeon SHAP contribution (log-odds)"
-    ) +
-    theme_minimal() +
-    theme(text = element_text(size = 14))
+# # The steps in the smoother come from CatBoost binning surgeon frequency into at most 15 levels
+# ggplot(surgeon_shap, aes(x = volume, y = mean_shap)) +
+#     geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
+#     geom_point(alpha = 0.4, size = 1.2, color = "#2a78d6") +
+#     geom_smooth(method = "loess", formula = y ~ x, se = TRUE, color = "#e34948") +
+#     scale_x_log10(labels = comma) +
+#     labs(
+#         x = "Surgeon case volume in study period (log scale)",
+#         y = "Mean surgeon SHAP contribution (log-odds)"
+#     ) +
+#     theme_minimal() +
+#     theme(text = element_text(size = 14))
 
-save_pub_figure("surgeon_volume_shap", width = 2200, height = 1800)
+# save_pub_figure("surgeon_volume_shap", width = 2200, height = 1800)
 
-# Per-surgeon effects, titles and volumes, read by ce_04 and ce_05b
-save_table(surgeon_shap, "surgeon_shap")
+# # Per-surgeon effects, titles and volumes, read by ce_04 and ce_05b
+# save_table(surgeon_shap, "surgeon_shap")
 
 message("Done.")

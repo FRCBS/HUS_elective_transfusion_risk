@@ -1,6 +1,8 @@
 # Computes the remaining numbers quoted in the manuscript, and Table 1.
 #
 # Prints them and saves them as manuscript_stats.rds and a Table 1 CSV.
+#
+# Edited in Review Round 1: the SHAP surgeon-category counts are commented out (now from ce_06).
 
 library(data.table)
 
@@ -23,7 +25,8 @@ meta <- readRDS(file.path(objpath, "cohort_meta.rds"))
 fe_predictors <- readRDS(file.path(objpath, paste0("fe_predictors_", model_tag, ".rds")))
 
 # Per-surgeon effects (Figure 4) and Figure 3's surgeon rows, from ce_03
-surgeon_shap   <- fread(file.path(objpath, paste0("surgeon_shap_", model_tag, ".csv")))
+# Commented out in Review Round 1: the SHAP surgeon categories of ce_03 are not used in the published results (Figure 4 counts come from ce_06).
+# surgeon_shap   <- fread(file.path(objpath, paste0("surgeon_shap_", model_tag, ".csv")))
 fig3_surgeons  <- fread(file.path(objpath, paste0("figure3_surgeon_rates_", model_tag, ".csv")))
 
 # ---------------------------------------------------------------------------
@@ -66,12 +69,13 @@ test_only_surg         <- setdiff(unique(test_dt$toimenpide_tekija_id), train_su
 n_test_only_surgeons   <- length(test_only_surg)
 n_test_only_surg_procs <- test_dt[toimenpide_tekija_id %in% test_only_surg, .N]
 
-# Surgeon-effect categories of Figure 4 (eligibility and 1 SD grouping done in ce_03)
-n_surgeons_shap     <- nrow(surgeon_shap)
-n_above_avg         <- sum(surgeon_shap$status == "Above average")
-n_below_avg         <- sum(surgeon_shap$status == "Below average")
-n_above_below_total <- n_above_avg + n_below_avg
-n_within_1sd        <- n_surgeons_shap - n_above_below_total
+# Commented out in Review Round 1: the SHAP surgeon categories of ce_03 are not used in the published results (Figure 4 counts come from ce_06).
+# # Surgeon-effect categories of Figure 4 (eligibility and 1 SD grouping done in ce_03)
+# n_surgeons_shap     <- nrow(surgeon_shap)
+# n_above_avg         <- sum(surgeon_shap$status == "Above average")
+# n_below_avg         <- sum(surgeon_shap$status == "Below average")
+# n_above_below_total <- n_above_avg + n_below_avg
+# n_within_1sd        <- n_surgeons_shap - n_above_below_total
 
 # Surgeons shown in Figure 3 (legend count)
 n_surgeons_plot <- uniqueN(fig3_surgeons$toimenpide_tekija_id)
@@ -236,11 +240,12 @@ cat(sprintf("HB_Q25_RAW          = %d g/L\n", hb_q25_raw))
 cat(sprintf("HB_Q75_RAW          = %d g/L\n", hb_q75_raw))
 cat(sprintf("PCT_HB_MISSING      = %.1f%%\n", pct_hb_missing))
 cat(sprintf("N_TEST              = %s\n", format(n_test, big.mark = ",")))
-cat(sprintf("N_SURGEONS_SHAP     = %d\n", n_surgeons_shap))
-cat(sprintf("N_ABOVE_AVG         = %d\n", n_above_avg))
-cat(sprintf("N_BELOW_AVG         = %d\n", n_below_avg))
-cat(sprintf("N_ABOVE_BELOW_TOTAL = %d\n", n_above_below_total))
-cat(sprintf("N_WITHIN_1SD        = %d\n", n_within_1sd))
+# Commented out in Review Round 1: the SHAP surgeon categories of ce_03 are not used in the published results (Figure 4 counts come from ce_06).
+# cat(sprintf("N_SURGEONS_SHAP     = %d\n", n_surgeons_shap))
+# cat(sprintf("N_ABOVE_AVG         = %d\n", n_above_avg))
+# cat(sprintf("N_BELOW_AVG         = %d\n", n_below_avg))
+# cat(sprintf("N_ABOVE_BELOW_TOTAL = %d\n", n_above_below_total))
+# cat(sprintf("N_WITHIN_1SD        = %d\n", n_within_1sd))
 cat(sprintf("SURG_VOL_MEDIAN_IQR = %.0f (%.0f-%.0f) procedures per surgeon\n", surg_vol_q[2], surg_vol_q[1], surg_vol_q[3]))
 cat(sprintf("N_TEST_ONLY_SURG    = %d  (%s test procedures)\n", n_test_only_surgeons, format(n_test_only_surg_procs, big.mark = ",")))
 cat(sprintf(
@@ -281,11 +286,12 @@ saveRDS(
         hb_q75_raw             = hb_q75_raw,
         pct_hb_missing         = pct_hb_missing,
         n_test                 = n_test,
-        n_surgeons_shap        = n_surgeons_shap,
-        n_above_avg            = n_above_avg,
-        n_below_avg            = n_below_avg,
-        n_above_below_total    = n_above_below_total,
-        n_within_1sd           = n_within_1sd,
+        # Commented out in Review Round 1: the SHAP surgeon categories of ce_03 are not used in the published results (Figure 4 counts come from ce_06).
+        # n_surgeons_shap        = n_surgeons_shap,
+        # n_above_avg            = n_above_avg,
+        # n_below_avg            = n_below_avg,
+        # n_above_below_total    = n_above_below_total,
+        # n_within_1sd           = n_within_1sd,
         surg_vol_q             = surg_vol_q,
         n_test_only_surgeons   = n_test_only_surgeons,
         n_test_only_surg_procs = n_test_only_surg_procs,

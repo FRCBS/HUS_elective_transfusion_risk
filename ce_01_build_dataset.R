@@ -149,7 +149,7 @@ rm(leikkaus_raw); gc()
 # ---------------------------------------------------------------------------
 # Transfusions
 # ---------------------------------------------------------------------------
-# Cleaned transfusion records from create_transfusions_clean.R, RBC units with a start time
+# Cleaned transfusion records from create_transfusions.R, RBC units with a start time
 transf <- (
     readRDS(file.path(resultspath, "transfusions_clean.rds"))
     [henkilotunnus %in% unique(ops$henkilotunnus)]
@@ -620,6 +620,8 @@ dtbin <- (
     merge(dt, patient_vars, by = c("henkilotunnus", "potilas_saliin_hetki"), all.x = TRUE)
     # Outcome: at least one RBC unit within the outcome window
     [, transfused      := rbc_count > 0]
+    # Edited in Review Round 1: RBC units in the outcome window kept for ce_08, never a predictor
+    [, rbc_units       := rbc_count]
     [, asa             := as.factor(asa)]
     # Procedure group is the first three characters of the NCSP code, e.g. JJB
     [, procedure_group := substr(paatoimenpide_koodi, 1, 3)]

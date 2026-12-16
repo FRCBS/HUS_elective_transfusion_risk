@@ -4,6 +4,9 @@
 # gain by subset and group size, within-procedure discrimination, random-intercept
 # models for surgeon variation, and out-of-sample observed/expected by surgeon category.
 # Read-only: refits no CatBoost model, prints everything into a log.
+#
+# Edited in Review Round 1: section 5 (observed/expected by SHAP surgeon category) is commented out;
+# surgeon variation is estimated in ce_06 and ce_07.
 
 library(data.table)
 library(PRROC)
@@ -346,119 +349,120 @@ cat(
     sep = ""
 )
 
-# ---------------------------------------------------------------------------
-# 5. Surgeon effects vs test-set outcomes (Table S6, Supplementary Methods 10)
-# ---------------------------------------------------------------------------
-section("5. SURGEON SHAP (ce_03) VS BREADTH, CASE MIX AND TEST-SET OBSERVED/EXPECTED")
+# Commented out in Review Round 1: this section rests on the SHAP surgeon effects of ce_03, which are not used in the published results; surgeon variation is estimated in ce_06 and ce_07.
+# # ---------------------------------------------------------------------------
+# # 5. Surgeon effects vs test-set outcomes (Table S6, Supplementary Methods 10)
+# # ---------------------------------------------------------------------------
+# section("5. SURGEON SHAP (ce_03) VS BREADTH, CASE MIX AND TEST-SET OBSERVED/EXPECTED")
 
-# Per-surgeon mean SHAP and category from ce_03
-ss <- fread(file.path(objpath, paste0("surgeon_shap_", model_tag, ".csv")))
-ss[, surgeon_id := as.character(surgeon_id)]
+# # Per-surgeon mean SHAP and category from ce_03
+# ss <- fread(file.path(objpath, paste0("surgeon_shap_", model_tag, ".csv")))
+# ss[, surgeon_id := as.character(surgeon_id)]
 
-# How many procedure groups a surgeon works in, and the share of their main group
-breadth <- dtbin[, .(
-    n_groups        = uniqueN(procedure_group),
-    top_group_share = max(tabulate(factor(procedure_group))) / .N
-), by = .(surgeon_id = as.character(toimenpide_tekija_id))]
+# # How many procedure groups a surgeon works in, and the share of their main group
+# breadth <- dtbin[, .(
+#     n_groups        = uniqueN(procedure_group),
+#     top_group_share = max(tabulate(factor(procedure_group))) / .N
+# ), by = .(surgeon_id = as.character(toimenpide_tekija_id))]
 
-# Observed vs expected transfusions per surgeon in the test set (outcomes the models never saw)
-surg_test <- test_dt[, .(
-    n_test      = .N,
-    obs         = sum(y),
-    exp_proc    = sum(p_proc),
-    exp_full    = sum(p_full),
-    mean_p_proc = mean(p_proc)
-), by = surgeon_id]
+# # Observed vs expected transfusions per surgeon in the test set (outcomes the models never saw)
+# surg_test <- test_dt[, .(
+#     n_test      = .N,
+#     obs         = sum(y),
+#     exp_proc    = sum(p_proc),
+#     exp_full    = sum(p_full),
+#     mean_p_proc = mean(p_proc)
+# ), by = surgeon_id]
 
-sv <- merge(ss[, .(surgeon_id, mean_shap, status, volume)], breadth, by = "surgeon_id")
-sv <- merge(sv, surg_test, by = "surgeon_id")
-cat(sprintf("Surgeons in SHAP file: %d; matched: %d\n", nrow(ss), nrow(sv)))
+# sv <- merge(ss[, .(surgeon_id, mean_shap, status, volume)], breadth, by = "surgeon_id")
+# sv <- merge(sv, surg_test, by = "surgeon_id")
+# cat(sprintf("Surgeons in SHAP file: %d; matched: %d\n", nrow(ss), nrow(sv)))
 
-# Exact Poisson CI for O/E, treating the expected count as fixed
-oe_ci <- function(obs, ex) {
-    c(
-        oe = obs / ex,
-        lo = if (obs > 0) qchisq(0.025, 2 * obs) / 2 / ex else 0,
-        hi = qchisq(0.975, 2 * (obs + 1)) / 2 / ex
-    )
-}
+# # Exact Poisson CI for O/E, treating the expected count as fixed
+# oe_ci <- function(obs, ex) {
+#     c(
+#         oe = obs / ex,
+#         lo = if (obs > 0) qchisq(0.025, 2 * obs) / 2 / ex else 0,
+#         hi = qchisq(0.975, 2 * (obs + 1)) / 2 / ex
+#     )
+# }
 
-# O/E against the patient + procedure model and the full model, per surgeon category
-by_status <- sv[, {
-    a <- oe_ci(sum(obs), sum(exp_proc))
-    b <- oe_ci(sum(obs), sum(exp_full))
-    .(
-        surgeons               = .N,
-        test_procedures        = sum(n_test),
-        transfused             = sum(obs),
-        # as.numeric, since median() of integers is integer for odd n and double for even n (data.table rejects that!)
-        median_volume          = as.numeric(median(volume)),
-        median_n_groups        = as.numeric(median(n_groups)),
-        median_top_group_share = round(median(top_group_share), 2),
-        median_case_mix_risk   = round(median(mean_p_proc), 4),
-        oe_vs_patient_proc     = round(a[["oe"]], 3),
-        oe_pp_lo               = round(a[["lo"]], 3),
-        oe_pp_hi               = round(a[["hi"]], 3),
-        oe_vs_full             = round(b[["oe"]], 3),
-        oe_full_lo             = round(b[["lo"]], 3),
-        oe_full_hi             = round(b[["hi"]], 3)
-    )
-}, by = status]
-save_tab(by_status, "surgeon_status_oe")
-cat(
-    "Reading: if the SHAP surgeon effect reflects within-procedure practice that generalises,\n",
-    "'Above average' surgeons should have O/E > 1 against the patient + procedure model in\n",
-    "the TEST set (outcomes the model never saw), 'Below average' < 1, and O/E vs the full\n",
-    "model should be close to 1 for all.\n",
-    sep = ""
-)
+# # O/E against the patient + procedure model and the full model, per surgeon category
+# by_status <- sv[, {
+#     a <- oe_ci(sum(obs), sum(exp_proc))
+#     b <- oe_ci(sum(obs), sum(exp_full))
+#     .(
+#         surgeons               = .N,
+#         test_procedures        = sum(n_test),
+#         transfused             = sum(obs),
+#         # as.numeric, since median() of integers is integer for odd n and double for even n (data.table rejects that!)
+#         median_volume          = as.numeric(median(volume)),
+#         median_n_groups        = as.numeric(median(n_groups)),
+#         median_top_group_share = round(median(top_group_share), 2),
+#         median_case_mix_risk   = round(median(mean_p_proc), 4),
+#         oe_vs_patient_proc     = round(a[["oe"]], 3),
+#         oe_pp_lo               = round(a[["lo"]], 3),
+#         oe_pp_hi               = round(a[["hi"]], 3),
+#         oe_vs_full             = round(b[["oe"]], 3),
+#         oe_full_lo             = round(b[["lo"]], 3),
+#         oe_full_hi             = round(b[["hi"]], 3)
+#     )
+# }, by = status]
+# save_tab(by_status, "surgeon_status_oe")
+# cat(
+#     "Reading: if the SHAP surgeon effect reflects within-procedure practice that generalises,\n",
+#     "'Above average' surgeons should have O/E > 1 against the patient + procedure model in\n",
+#     "the TEST set (outcomes the model never saw), 'Below average' < 1, and O/E vs the full\n",
+#     "model should be close to 1 for all.\n",
+#     sep = ""
+# )
 
-# Same, only procedures in the ten most transfused groups
-top10_oe <- (
-    merge(
-        test_dt[procedure_group %in% top10_groups, .(obs = sum(y), exp_proc = sum(p_proc)), by = surgeon_id],
-        sv[, .(surgeon_id, status)],
-        by = "surgeon_id"
-    )
-    [, {
-        a <- oe_ci(sum(obs), sum(exp_proc))
-        .(
-            surgeons           = .N,
-            transfused         = sum(obs),
-            oe_vs_patient_proc = round(a[["oe"]], 3),
-            lo                 = round(a[["lo"]], 3),
-            hi                 = round(a[["hi"]], 3)
-        )
-    }, by = status]
-)
-cat("\nWithin the ten most transfused groups only:\n")
-save_tab(top10_oe, "surgeon_status_oe_top10")
+# # Same, only procedures in the ten most transfused groups
+# top10_oe <- (
+#     merge(
+#         test_dt[procedure_group %in% top10_groups, .(obs = sum(y), exp_proc = sum(p_proc)), by = surgeon_id],
+#         sv[, .(surgeon_id, status)],
+#         by = "surgeon_id"
+#     )
+#     [, {
+#         a <- oe_ci(sum(obs), sum(exp_proc))
+#         .(
+#             surgeons           = .N,
+#             transfused         = sum(obs),
+#             oe_vs_patient_proc = round(a[["oe"]], 3),
+#             lo                 = round(a[["lo"]], 3),
+#             hi                 = round(a[["hi"]], 3)
+#         )
+#     }, by = status]
+# )
+# cat("\nWithin the ten most transfused groups only:\n")
+# save_tab(top10_oe, "surgeon_status_oe_top10")
 
-# Spearman correlations of mean SHAP with surgeon characteristics, bootstrap over surgeons
-# log O/E gets +0.5 on observed (many surgeons have no test transfusions)
-sv[, log_oe_proc := log((obs + 0.5) / exp_proc)]
+# # Spearman correlations of mean SHAP with surgeon characteristics, bootstrap over surgeons
+# # log O/E gets +0.5 on observed (many surgeons have no test transfusions)
+# sv[, log_oe_proc := log((obs + 0.5) / exp_proc)]
 
-spear <- function(d, v) {
-    cor(d$mean_shap, d[[v]], method = "spearman")
-}
+# spear <- function(d, v) {
+#     cor(d$mean_shap, d[[v]], method = "spearman")
+# }
 
-vars5 <- c("n_groups", "top_group_share", "mean_p_proc", "log_oe_proc")
+# vars5 <- c("n_groups", "top_group_share", "mean_p_proc", "log_oe_proc")
 
-# Rows are variables, columns resamples
-set.seed(2030)
-boot5 <- replicate(N_BOOT, {
-    d <- sv[sample.int(.N, replace = TRUE)]
-    vapply(vars5, function(v) spear(d, v), numeric(1))
-})
+# # Rows are variables, columns resamples
+# set.seed(2030)
+# boot5 <- replicate(N_BOOT, {
+#     d <- sv[sample.int(.N, replace = TRUE)]
+#     vapply(vars5, function(v) spear(d, v), numeric(1))
+# })
 
-cor5 <- data.table(
-    variable = vars5,
-    rho      = round(vapply(vars5, function(v) spear(sv, v), numeric(1)), 3),
-    ci_lo    = round(apply(boot5, 1, quantile, 0.025), 3),
-    ci_hi    = round(apply(boot5, 1, quantile, 0.975), 3)
-)
-save_tab(cor5, "surgeon_shap_correlates")
-cat("log_oe_proc: test-set observed vs patient + procedure expected per surgeon (out of sample).\n")
+# cor5 <- data.table(
+#     variable = vars5,
+#     rho      = round(vapply(vars5, function(v) spear(sv, v), numeric(1)), 3),
+#     ci_lo    = round(apply(boot5, 1, quantile, 0.025), 3),
+#     ci_hi    = round(apply(boot5, 1, quantile, 0.975), 3)
+# )
+# save_tab(cor5, "surgeon_shap_correlates")
+# cat("log_oe_proc: test-set observed vs patient + procedure expected per surgeon (out of sample).\n")
 
 # ---------------------------------------------------------------------------
 # 6. Ten most transfused groups: train vs test (Table S8, Supplementary Methods 11)

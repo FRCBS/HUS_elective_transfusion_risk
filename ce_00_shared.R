@@ -10,7 +10,9 @@ non_predictor_cols <- c(
     "toimenpide_tekija_ammatti_selite",  # surgeon title (descriptive, ce_03)
     "procedure_group",                   # added only to the models that use it
     "patient_idx",                       # patient id for the cluster bootstrap
-    "cv_fold"                            # tuning fold id
+    "cv_fold",                           # tuning fold id
+    # Edited in Review Round 1: rbc_units added (and the comma above)
+    "rbc_units"                          # RBC units in the outcome window (ce_08)
 )
 
 # The four models of the 2 x 2 design: same patient predictors, differing only in the grouping variables
